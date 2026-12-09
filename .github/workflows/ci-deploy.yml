@@ -8,12 +8,19 @@ on:
   pull_request:
     branches:
       - master
+  workflow_dispatch:
+    inputs:
+      skip_build:
+        description: "Skip CI build check and deploy right away"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: github.event_name != 'workflow_dispatch' || !inputs.skip_build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -32,7 +39,11 @@ jobs:
         run: npm run build:web
 
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: >-
+      !cancelled() &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped') &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     needs: build
     steps:
