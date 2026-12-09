@@ -23,7 +23,8 @@
     "db:deploy": "npm run prisma:deploy --workspace @progress-tracker/api",
     "db:studio": "npm exec --workspace @progress-tracker/api prisma studio",
     "db:tunnel": "bash ./scripts/db-tunnel.sh",
-    "user:create": "node ./scripts/create-user.mjs"
+    "user:create": "node ./scripts/create-user.mjs",
+    "user:delete": "node ./scripts/delete-user.mjs"
   },
   "dependencies": {
     "@jsverse/transloco": "^8.3.0",

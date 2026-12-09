@@ -1,6 +1,6 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { User } from '@prisma/client';
-import { compare, hash } from 'bcryptjs';
+import { compare } from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { SessionStore } from './session.store';
 
@@ -36,24 +36,6 @@ export class AuthService {
 
   destroySession(sessionToken: string | undefined): void {
     this.sessions.destroy(sessionToken);
-  }
-
-  async ensureDemoUser(): Promise<void> {
-    const username = 'demo';
-    const existing = await this.prisma.user.findUnique({
-      where: { username },
-    });
-    if (existing) {
-      return;
-    }
-
-    const passwordHash = await hash('password123', 10);
-    await this.prisma.user.create({
-      data: {
-        username,
-        passwordHash,
-      },
-    });
   }
 
   async getProfile(userId: string): Promise<{ userId: string; username: string }> {

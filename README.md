@@ -88,18 +88,36 @@ Start Angular SSR server (after build):
 npm run start:web:ssr
 ```
 
-## 5) Manually add a user to database
+## 5) Manage users
 
-Create user with username/password:
+There is no sign-up and no built-in user: every account is created by hand.
+Users live in PostgreSQL, so they survive redeploys (sessions are in memory,
+so a redeploy logs everyone out).
+
+Create a user:
 
 ```bash
 npm run user:create -- <username> <password>
 ```
 
-Example:
+Delete a user together with all their tasks and logs (dry run without `--yes`):
 
 ```bash
-npm run user:create -- igor myStrongPassword123
+npm run user:delete -- <username> --yes
+```
+
+### On the production database
+
+Open an SSH tunnel to the server's PostgreSQL in one terminal:
+
+```bash
+npm run db:tunnel -- <ssh_host> <ssh_user>
+```
+
+Then, in another terminal, point the scripts at the tunnel (local port 5433):
+
+```bash
+DATABASE_URL="postgresql://<db_user>:<db_password>@localhost:5433/<db_name>?schema=public" npm run user:create -- <username> <password>
 ```
 
 ## Useful root scripts
@@ -115,3 +133,5 @@ npm run user:create -- igor myStrongPassword123
 - `npm run db:deploy` - Prisma migrate deploy
 - `npm run db:studio` - Prisma Studio
 - `npm run user:create -- <username> <password>` - manual user creation
+- `npm run user:delete -- <username> [--yes]` - delete a user and their data
+- `npm run db:tunnel -- <ssh_host> <ssh_user>` - SSH tunnel to the production database
