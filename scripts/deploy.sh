@@ -4,10 +4,14 @@ set -euo pipefail
 echo "[deploy] Starting deployment in $(pwd)"
 
 run_as_root() {
-  if command -v sudo >/dev/null 2>&1; then
-    sudo "$@"
-  else
+  if [[ "$(id -u)" -eq 0 ]]; then
     "$@"
+  elif command -v sudo >/dev/null 2>&1; then
+    # -n: fail right away instead of hanging on a password prompt.
+    sudo -n "$@"
+  else
+    echo "[deploy] Root privileges required for: $*"
+    exit 1
   fi
 }
 
@@ -63,7 +67,12 @@ ensure_postgresql_local() {
     return
   fi
 
-  echo "[deploy] Ensuring PostgreSQL is installed for local database host ${DB_HOST}:${DB_PORT}"
+  if command -v pg_isready >/dev/null 2>&1 && pg_isready -h "${DB_HOST}" -p "${DB_PORT}" >/dev/null 2>&1; then
+    echo "[deploy] PostgreSQL is already accepting connections on ${DB_HOST}:${DB_PORT}"
+    return
+  fi
+
+  echo "[deploy] PostgreSQL is not reachable, trying to install/start it (needs root)"
   if ! command -v psql >/dev/null 2>&1 || ! command -v pg_isready >/dev/null 2>&1; then
     if command -v apt-get >/dev/null 2>&1; then
       run_as_root apt-get update
@@ -161,12 +170,18 @@ fi
 
 NGINX_DIR="${NGINX_DIR:-/var/www/progress-tracker}"
 echo "[deploy] Publishing static files to ${NGINX_DIR}"
-run_as_root mkdir -p "${NGINX_DIR}"
-run_as_root rsync -a --delete "${WEB_DIST_DIR}/" "${NGINX_DIR}/"
-echo "[deploy] Applying nginx-friendly permissions on ${NGINX_DIR}"
-run_as_root chown -R www-data:www-data "${NGINX_DIR}"
-run_as_root find "${NGINX_DIR}" -type d -exec chmod 755 {} \;
-run_as_root find "${NGINX_DIR}" -type f -exec chmod 644 {} \;
+if [[ -d "${NGINX_DIR}" && -w "${NGINX_DIR}" ]]; then
+  # The deploy user owns the directory: no root needed. Files stay
+  # world-readable (755/644), so nginx can serve them.
+  rsync -a --delete --chmod=D755,F644 "${WEB_DIST_DIR}/" "${NGINX_DIR}/"
+else
+  run_as_root mkdir -p "${NGINX_DIR}"
+  run_as_root rsync -a --delete "${WEB_DIST_DIR}/" "${NGINX_DIR}/"
+  echo "[deploy] Applying nginx-friendly permissions on ${NGINX_DIR}"
+  run_as_root chown -R www-data:www-data "${NGINX_DIR}"
+  run_as_root find "${NGINX_DIR}" -type d -exec chmod 755 {} \;
+  run_as_root find "${NGINX_DIR}" -type f -exec chmod 644 {} \;
+fi
 
 ensure_pm2
 run_api_with_pm2
